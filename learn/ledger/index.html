@@ -1,0 +1,954 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>THE LEDGER · the story of crypto</title>
+<style>
+  :root{
+    /* paper, ink, and ONE red. high contrast on purpose. */
+    --bg:#FBF8F1; --panel:#FFFFFF; --panel2:#FFFFFF; --well:#F2EDE1; --line:#E2DACB;
+    --ink:#12100B; --ink2:#3A342A; --mut:#6E6656;
+    --ac:#D03A1E;                      /* cinnabar - saturated, not muddy */
+    --ac2:#96240E; --btc:#9C5F0B;
+    --good:#1C6B4C; --bad:#D03A1E;     /* loss red IS the accent. print discipline. */
+    --warn:#8A6712;
+    --inset:#12100B; --inset-ink:#EFE9DB;   /* black blocks: a recurring device */
+    --serif:ui-serif, Georgia, 'Times New Roman', serif;
+    --sans:-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    --mono:ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion:reduce){ html{scroll-behavior:auto} *{transition:none!important; animation:none!important} }
+  body{background:var(--bg); color:var(--ink); font-family:var(--sans); line-height:1.5;
+       -webkit-font-smoothing:antialiased; overflow-x:hidden}
+  ::selection{background:rgba(208,58,30,.20)}
+  /* ruled ledger paper, not a starfield */
+  #stars{position:fixed; inset:0; z-index:0; pointer-events:none;
+         background:
+           repeating-linear-gradient(0deg, transparent 0 35px, rgba(18,16,11,.028) 35px 36px);
+         opacity:1}
+  #bar{position:fixed; top:0; left:0; height:3px; background:var(--ac); width:0%; z-index:60}
+  #hud{position:fixed; left:18px; bottom:16px; z-index:60; font-family:var(--mono); font-size:11px;
+       letter-spacing:.18em; color:var(--mut); text-transform:uppercase; transition:opacity .3s}
+  #hud b{color:var(--ac); font-weight:500}
+
+  .scene{position:relative; z-index:1; min-height:100svh; display:flex; align-items:center;
+         padding:110px 22px}
+  .inner{max-width:880px; margin:0 auto; width:100%}
+  .inner.narrow{max-width:720px}
+
+  /* beats */
+  .js .b{opacity:0; transform:translateY(26px); transition:opacity .7s ease, transform .7s ease}
+  .js .b.on{opacity:1; transform:none}
+
+  .eyebrow{font-family:var(--mono); font-size:12px; letter-spacing:.22em; text-transform:uppercase;
+           color:var(--ac); margin-bottom:22px; display:inline-flex; align-items:center; gap:12px}
+  .eyebrow::before{content:''; width:34px; height:2px; background:var(--ac); flex:none}
+  .scene-title{font-family:var(--serif); font-weight:700; font-size:clamp(2.6rem,8vw,4.6rem);
+               line-height:1.03; text-wrap:balance; margin-bottom:34px}
+  .scene-title span{color:var(--ac)}
+  .scene-title{letter-spacing:-.015em}
+  .line{font-family:var(--serif); font-weight:550; font-size:clamp(1.35rem,3.4vw,2rem);
+        line-height:1.32; max-width:30ch; text-wrap:balance; margin:0 0 30px; color:var(--ink)}
+  .line.dim{color:var(--ink2)}
+  .line b{font-weight:700; color:var(--ac)}
+  .line .orange{color:var(--btc)} .line .red{color:var(--bad)} .line .green{color:var(--good)}
+  .small{font-size:1rem; font-family:var(--sans); color:var(--ink2); max-width:56ch; margin:0 0 26px; line-height:1.65}
+  .small b{color:var(--ink)}
+  .mega{font-family:var(--serif); font-weight:700; font-size:clamp(1.8rem,8.5vw,5.4rem); line-height:1; max-width:100%; overflow-wrap:anywhere;
+        font-variant-numeric:tabular-nums; margin:6px 0 14px}
+  .mega.orange{color:var(--btc)} .mega.key{color:var(--ink)} .mega.red{color:var(--bad)} .mega.green{color:var(--good)}
+  .megacap{font-family:var(--mono); font-size:12px; letter-spacing:.16em; text-transform:uppercase; color:var(--mut); margin-bottom:34px}
+
+  .gloss{color:var(--mut)}
+
+  /* stat rows */
+  .stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:10px 0 34px}
+  .stat{background:none; border:none; border-top:2px solid var(--ink); padding:14px 0 0}
+  .stat .v{font-family:var(--serif); font-weight:700; font-size:clamp(1.7rem,4.5vw,2.5rem); line-height:1;
+           font-variant-numeric:tabular-nums}
+  .stat .v.key{color:var(--ink)} .stat .v.orange{color:var(--btc)} .stat .v.red{color:var(--bad)} .stat .v.green{color:var(--good)}
+  .stat .l{font-size:.82rem; color:var(--mut); margin-top:8px; line-height:1.45; max-width:26ch}
+
+  /* interactive shells */
+  .demo{background:var(--panel2); border:1px solid var(--line); border-top:3px solid var(--ink);
+        padding:28px; margin:8px 0 34px}
+  .demo .dtag{font-family:var(--mono); font-size:11px; letter-spacing:.2em; color:var(--ac);
+              text-transform:uppercase; margin-bottom:14px}
+  .demo input[type=text]{width:100%; background:var(--well); border:1px solid var(--line); border-radius:2px;
+        color:var(--ink); font-family:var(--mono); font-size:16px; padding:14px 16px}
+  .demo input[type=text]:focus{outline:none; border-color:var(--ac)}
+  .demo textarea{width:100%; background:var(--well); border:1px solid var(--line); border-radius:2px;
+        color:var(--ink); font-family:var(--mono); font-size:13px; padding:10px 12px; resize:none}
+  .demo textarea:focus{outline:none; border-color:var(--ac)}
+  button.act{background:var(--ac); color:#FBF7EF; border:none; border-radius:2px; padding:13px 22px;
+             font-weight:700; font-size:.95rem; cursor:pointer; font-family:var(--sans); letter-spacing:.01em;
+             box-shadow:0 1px 0 rgba(22,19,14,.18)}
+  button.act:hover{filter:brightness(1.12)}
+  button.act:focus-visible{outline:2px solid var(--ac2); outline-offset:2px}
+  button.act.orange{background:var(--btc)}
+  button.act.red{background:var(--bad); color:#fff}
+  button.act.ghost{background:transparent; color:var(--ink2); border:1px solid var(--line)}
+  .hashrow{font-family:var(--mono); font-size:clamp(12px,1.6vw,15px); word-break:break-all; line-height:1.8;
+           background:var(--well); border:1px solid var(--line); border-radius:2px; padding:14px 16px; margin-top:14px;
+           color:var(--ac2)}
+  .hashrow .lab{display:block; color:var(--mut); font-size:10.5px; letter-spacing:.14em; margin-bottom:4px}
+  .note{font-size:.85rem; color:var(--mut); margin-top:14px; line-height:1.6}
+  .note b{color:var(--ink2)}
+
+  /* ledger table S1 */
+  .ledger{font-family:var(--mono); font-size:clamp(12px,1.8vw,15px); background:var(--panel); border:1px solid var(--line);
+          border-radius:0; overflow:hidden; margin:8px 0 34px}
+  .ledger .row{display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px;
+               padding:13px 18px; border-bottom:1px solid var(--line); position:relative}
+  .ledger .row:last-child{border-bottom:none}
+  .ledger .who{color:var(--ink2); flex:1 1 12ch} .ledger .amt{color:var(--ink); font-variant-numeric:tabular-nums; margin-left:auto}
+  .stamp{flex:none; width:8.6em; text-align:center; transform:rotate(-4deg) scale(1.3);
+         font-weight:800; font-size:12px; letter-spacing:.12em; padding:4px 10px; border:2px solid var(--bad);
+         background:rgba(208,58,30,.14); color:var(--ac2); border-radius:4px; opacity:0; transition:opacity .5s, transform .5s}
+  .b.on .stamp{opacity:1; transform:rotate(-4deg) scale(1)}
+  @media(max-width:600px){ .ledger .who{flex-basis:100%} #hud{display:none} }
+  .stamp.s2{transition-delay:.5s} .stamp.s3{transition-delay:1s}
+
+  /* terminal S2 */
+  .term{background:var(--inset); border:1px solid var(--inset); border-radius:0; padding:22px 24px;
+        font-family:var(--mono); font-size:clamp(13px,1.8vw,15px); line-height:1.9; color:var(--inset-ink); margin:8px 0 34px}
+  .term .p{color:#9A8F7C}
+  .term .cursor{display:inline-block; width:8px; height:16px; background:#E0956B; vertical-align:middle;
+                animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .headline{font-family:var(--serif); font-weight:700; font-size:clamp(1.6rem,4.6vw,2.7rem); line-height:1.2;
+            border-left:4px solid var(--ac); padding:8px 0 8px 22px; margin:8px 0 14px; text-wrap:balance}
+
+  /* chain S4 */
+  .chain{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px}
+  .block{background:var(--well); border:2px solid var(--good); border-radius:0; padding:16px; transition:border-color .25s}
+  .block.broken{border-color:var(--bad); box-shadow:0 0 0 3px rgba(193,55,42,.12)}
+  .block .bh{display:flex; justify-content:space-between; margin-bottom:10px}
+  .block .bh b{font-family:var(--mono); font-size:12px; letter-spacing:.12em; color:var(--ink2)}
+  .block .st{font-family:var(--mono); font-size:10px; letter-spacing:.1em; color:var(--good)}
+  .block.broken .st{color:var(--bad)}
+  .block textarea{height:52px}
+  .block .kv{font-family:var(--mono); font-size:11px; color:var(--mut); margin-top:8px; word-break:break-all; line-height:1.6}
+  .block .kv b{color:var(--ink2); font-weight:500}
+  .block .kv.bad b{color:var(--bad)}
+  .block button{margin-top:10px; width:100%; padding:9px 10px; font-size:.85rem}
+  .verdict{margin-top:16px; padding:14px 16px; border-radius:2px; background:var(--well); border:1px solid var(--line);
+           font-size:.93rem; color:var(--ink2); line-height:1.6}
+  .verdict b{color:var(--warn)}
+
+  /* mining S5 */
+  .mine-hud{display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin:18px 0}
+  .mine-hud .stat .v{font-family:var(--mono); font-weight:600; font-size:clamp(1.2rem,3vw,1.7rem)}
+  .diffs{display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 16px}
+  .diffs button{font-family:var(--mono); font-size:12px; padding:9px 14px; border-radius:2px; cursor:pointer;
+                background:var(--well); color:var(--ink2); border:1px solid var(--line)}
+  .diffs button.sel{border-color:var(--btc); color:var(--btc)}
+  .foundhash{border-color:rgba(31,107,74,.55); color:var(--good)}
+
+  /* key S6 */
+  .keybox{font-family:var(--mono); word-break:break-all; line-height:1.8; font-size:clamp(13px,2vw,17px);
+          background:var(--well); border:1px solid var(--line); border-radius:2px; padding:18px; color:var(--btc); margin-top:14px}
+  .grave{display:grid; grid-template-columns:repeat(20,1fr); gap:6px; margin:18px 0 10px; max-width:520px}
+  .coin{aspect-ratio:1; border-radius:50%; background:var(--btc); opacity:.9; transition:opacity 1.2s, background 1.2s}
+  .coin.lost{background:var(--mut); opacity:.18}
+
+  /* vending + token S7 */
+  .vend{display:flex; gap:22px; align-items:center; flex-wrap:wrap}
+  .vendbox{min-width:210px; background:var(--well); border:1px solid var(--line); border-radius:0; padding:20px;
+           font-family:var(--mono); font-size:13px; color:var(--ink2); line-height:2}
+  .vendbox .out{color:var(--good); min-height:26px; display:block}
+  .contract{background:var(--well); border:1px solid var(--line); border-radius:0; padding:20px; margin-top:16px;
+            font-family:var(--mono); font-size:13px; line-height:2; color:var(--ink2); display:none}
+  .contract.show{display:block}
+  .contract b{color:var(--ac2)}
+  .contract .big{font-size:clamp(1.3rem,3vw,1.8rem); color:var(--ink); font-weight:700}
+
+  /* AMM S8 */
+  .ammrow{display:grid; grid-template-columns:1fr; gap:22px}
+  .amm-stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px}
+  .ammkey{display:flex; flex-wrap:wrap; gap:6px 18px; font-size:.9rem; color:var(--ink2); margin:8px 0 0}
+  .ammkey i{display:inline-block; width:22px; height:0; vertical-align:middle; margin-right:6px; border-top:3px solid var(--ac)}
+  .ammkey i.avg{border-top:2px dashed var(--ink2)}
+  .ammcap{font-size:1rem; color:var(--ink2); margin:0 0 14px; line-height:1.5}
+  .ammcap b{color:var(--ac)}
+  #ammslider{width:100%; height:44px; accent-color:var(--ac)}
+  #ammchart{display:block; max-width:600px}
+  #ammchart text{font-size:14px}
+  @media(max-width:600px){ #ammchart text{font-size:18px} #s8 .demo{padding:18px} }
+  .amm-stats .stat .v{font-family:var(--mono); font-weight:600; font-size:clamp(1.15rem,2.6vw,1.6rem)}
+  input[type=range]{width:100%; accent-color:var(--ac); margin:14px 0 8px}
+  svg text{font-family:var(--mono); font-size:11px; fill:var(--mut)}
+  .lawcard{border:2px solid var(--warn); border-radius:0; padding:clamp(22px,4vw,38px); margin:8px 0 34px;
+           background:linear-gradient(0deg,rgba(138,103,18,.07),rgba(138,103,18,.07)),var(--panel)}
+  .lawcard .line{margin-bottom:0; max-width:34ch}
+
+  /* memecoin wall + rug S8b */
+  .wall{display:grid; grid-template-columns:repeat(auto-fill,minmax(118px,1fr)); gap:8px; margin:8px 0 20px}
+  .tick{font-family:var(--mono); font-size:11.5px; background:var(--panel); border:1px solid var(--line);
+        border-radius:2px; padding:9px 10px; color:var(--ink2); display:flex; justify-content:space-between; gap:6px}
+  .tick .pct{color:var(--bad); font-variant-numeric:tabular-nums}
+  .tick.winner .pct{color:var(--good)}
+  canvas.rug{width:100%; height:auto; background:var(--well); border:1px solid var(--line); border-radius:0; display:block}
+
+  /* graveyard S9 */
+  .tombs{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; margin:8px 0 30px}
+  .tomb{background:var(--panel); border:1px solid var(--line); border-top:4px solid var(--ac); padding:24px 22px}
+  .tomb .name{font-family:var(--serif); font-weight:700; font-size:1.5rem}
+  .tomb .yr{font-family:var(--mono); font-size:11px; letter-spacing:.16em; color:var(--mut); margin:4px 0 14px}
+  .tomb .num{font-family:var(--serif); font-weight:700; font-size:clamp(1.7rem,4vw,2.3rem); color:var(--bad)}
+  .tomb .why{font-size:.85rem; color:var(--ink2); margin-top:10px; line-height:1.55}
+  .dd{display:grid; grid-template-columns:auto 1fr auto; gap:10px 14px; align-items:center;
+      font-family:var(--mono); font-size:12px; margin:8px 0 30px}
+  .dd .lane{background:var(--well); border-radius:2px; height:30px; position:relative; overflow:hidden}
+  .dd .fill{position:absolute; inset:0 auto 0 0; width:0%; background:rgba(193,55,42,.88); border-radius:2px;
+            transition:width 1.4s cubic-bezier(.2,.7,.2,1)}
+  .b.on .fill{width:var(--w)}
+  .dd .pct{position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#fff; font-weight:700}
+  .dd .cyc{color:var(--ink2); white-space:nowrap} .dd .rng{color:var(--mut); white-space:nowrap}
+
+  /* race S10 */
+  .race .laneWrap{margin:14px 0}
+  .race .lanehead{display:flex; justify-content:space-between; font-family:var(--mono); font-size:12px;
+                  color:var(--ink2); margin-bottom:7px}
+  .race .track{background:var(--well); border:1px solid var(--line); border-radius:99px; height:34px; position:relative; overflow:hidden}
+  .race .runner{position:absolute; inset:3px auto 3px 3px; width:0%; border-radius:99px; transition:none}
+  .race .runner.wu{background:linear-gradient(90deg,#9C9082,#756A5A)}
+  .race .runner.sc{background:linear-gradient(90deg,#B54638,var(--ac))}
+  .race .tag{position:absolute; right:12px; top:50%; transform:translateY(-50%); font-family:var(--mono);
+             font-size:11px; color:var(--mut)}
+  .race .result{font-family:var(--mono); font-size:12px; margin-top:6px; color:var(--mut); min-height:18px}
+  .race .result b{color:var(--good)}
+
+  /* doors S11 */
+  .doors{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin:8px 0 30px}
+  .door{background:var(--panel); border:1px solid var(--line); border-radius:0; padding:24px 22px}
+  .door .cost{font-family:var(--mono); font-size:10.5px; letter-spacing:.14em; padding:3px 10px; border-radius:99px;
+              border:1px solid rgba(31,107,74,.45); color:var(--good); display:inline-block; margin-bottom:14px}
+  .door .cost.exp{border-color:rgba(193,55,42,.45); color:var(--bad)}
+  .door h4{font-family:var(--serif); font-size:1.35rem; font-weight:700; margin-bottom:10px}
+  .door p{font-size:.9rem; color:var(--ink2); line-height:1.6}
+  .trip{margin:8px 0 30px; counter-reset:tr}
+  .trip .step{display:flex; gap:16px; padding:16px 0; border-bottom:1px solid var(--line); align-items:baseline}
+  .trip .step::before{counter-increment:tr; content:counter(tr); font-family:var(--mono); color:var(--btc);
+                      font-size:13px; min-width:20px}
+  .trip .step p{font-size:.98rem; color:var(--ink2); max-width:60ch}
+  .trip .step p b{color:var(--ink)}
+
+  /* laws S12 */
+  .law{min-height:46svh; display:flex; align-items:center; border-bottom:1px solid var(--line)}
+  .law .inner{display:flex; gap:26px; align-items:baseline}
+  .law .n{font-family:var(--mono); color:var(--btc); font-size:14px; min-width:34px}
+  .law p{font-family:var(--serif); font-weight:600; font-size:clamp(1.5rem,4.2vw,2.4rem); line-height:1.3;
+         max-width:26ch; text-wrap:balance}
+  .law p small{display:block; font-family:var(--sans); font-weight:400; font-size:1rem; color:var(--mut); margin-top:12px}
+
+  .fin{text-align:center}
+  .fin .mega{font-size:clamp(3.4rem,12vw,7rem)}
+  .fin .small{margin-left:auto; margin-right:auto}
+  a.maplink{color:var(--ac2); text-decoration:underline; text-underline-offset:3px}
+  a.maplink:hover{color:var(--ink)}
+  .scroll-cue{font-family:var(--mono); font-size:11px; letter-spacing:.24em; color:var(--mut);
+              text-transform:uppercase; margin-top:48px; animation:cue 2.2s ease-in-out infinite}
+  @keyframes cue{50%{transform:translateY(8px); opacity:.5}}
+
+  /* scene glows */
+  /* washes: like ink bleeding into the page, not neon */
+  .glow-gold{background:radial-gradient(760px 420px at 75% 30%, rgba(169,105,15,.09), transparent 70%)}
+  .glow-ac{background:radial-gradient(760px 440px at 25% 35%, rgba(208,58,30,.07), transparent 70%)}
+  .glow-red{background:radial-gradient(760px 440px at 70% 40%, rgba(208,58,30,.09), transparent 70%)}
+  .glow-green{background:radial-gradient(760px 440px at 30% 30%, rgba(28,107,76,.08), transparent 70%)}
+</style>
+
+<div id="stars" aria-hidden="true"></div>
+<div id="bar"></div>
+<div id="hud"><b>SCENE 00</b> · THE LEDGER</div>
+
+<!-- ==================== SCENE 0 · TITLE ==================== -->
+<section class="scene" data-scene="00 · OPENING" id="s0">
+  <div class="inner narrow" style="text-align:center">
+    <div class="b eyebrow">A story in 12 scenes · 2026</div>
+    <h1 class="b scene-title" style="font-size:clamp(3.6rem,14vw,8rem); margin-bottom:20px">THE <span>LEDGER</span></h1>
+    <p class="b line dim" style="margin:0 auto 10px">How money became code.<br>Why the world split over it.<br>Where you fit.</p>
+    <p class="b small" style="margin:26px auto 0">Everything on this page moves, mines, breaks, and trades.<br><b>You do the breaking.</b></p>
+    <div class="b scroll-cue">scroll ↓</div>
+  </div>
+</section>
+
+<!-- ==================== SCENE 1 · 2008 ==================== -->
+<section class="scene glow-red" data-scene="01 · THE CRASH" id="s1">
+  <div class="inner narrow">
+    <div class="b eyebrow">Scene 01</div>
+    <h2 class="b scene-title">October, <span>2008.</span></h2>
+    <p class="b line">Lehman Brothers is dead. The banks holding everyone's money need a bailout by Friday.</p>
+    <div class="b" style="container-type:inline-size"><div class="mega red" style="font-size:min(5.4rem,10.5cqi); white-space:nowrap">$700,000,000,000</div><div class="megacap">the ask, in one bill</div></div>
+    <p class="b line">Here's the secret nobody prints on the card: your money isn't in a vault. It's a <b>row in a bank's database.</b></p>
+    <div class="b ledger">
+      <div class="row"><span class="who">CHECKING · J. SMITH</span><span class="amt">$12,304.11</span></div>
+      <div class="row"><span class="who">401K · J. SMITH</span><span class="amt">$88,150.00</span><span class="stamp">-40%</span></div>
+      <div class="row"><span class="who">LEHMAN BROS. · ASSETS</span><span class="amt">$639,000,000,000</span><span class="stamp s2">BANKRUPT</span></div>
+      <div class="row"><span class="who">WASHINGTON MUTUAL · ASSETS</span><span class="amt">$307,000,000,000</span><span class="stamp s3">SEIZED</span></div>
+    </div>
+    <p class="b line">Money was always this: <b>a ledger.</b> A list of who owns what.</p>
+    <p class="b line dim">Gold was a ledger you could hold. Paper was a claim on it. Your account is a cell in someone else's spreadsheet.</p>
+    <p class="b line">And whoever keeps the ledger... <b>has the power.</b></p>
+    <div class="b stats">
+      <div class="stat"><div class="v red">2-3%</div><div class="l">in card fees on almost everything you buy</div></div>
+      <div class="stat"><div class="v red">~6%</div><div class="l">global average fee to send money across a border</div></div>
+      <div class="stat"><div class="v red">days</div><div class="l">for a cross-border bank wire to settle between ledgers</div></div>
+    </div>
+    <p class="b line">For 30 years one question had no answer: could strangers share <b>one ledger with no one in charge?</b></p>
+    <p class="b small">The blocker even had a name: the <b>double-spend problem</b>. Digital money is a file, and files copy for free. Send the same coin to two people... who decides which payment is real? Every answer was "a trusted middleman decides." Which is just a bank again.</p>
+  </div>
+</section>
+
+<!-- ==================== SCENE 2 · THE 9 PAGES ==================== -->
+<section class="scene" data-scene="02 · SATOSHI" id="s2">
+  <div class="inner narrow">
+    <div class="b eyebrow">Scene 02</div>
+    <h2 class="b scene-title">Halloween, 2008.<br><span>Nine pages.</span></h2>
+    <p class="b line">Six weeks after Lehman, a nameless account posts a nine-page PDF to a cryptography mailing list.</p>
+    <div class="b term" id="term">
+      <span class="p">from:</span> satoshi&#8203;@vistomail.com<br>
+      <span class="p">subject:</span> Bitcoin P2P e-cash paper<br><br>
+      <span id="termtype"></span><span class="cursor"></span>
+    </div>
+    <p class="b line dim">No company. No face. No name. Nobody has identified Satoshi to this day... and the ~1,000,000 coins Satoshi mined <b>have never moved.</b></p>
+    <p class="b line">Two months later, the first block. Sealed inside it, forever: that morning's newspaper headline.</p>
+    <div class="b headline">"Chancellor on brink of second bailout for banks"<div style="font-family:var(--mono); font-size:11px; letter-spacing:.16em; color:var(--mut); margin-top:10px">THE TIMES · JAN 3, 2009 · EMBEDDED IN BITCOIN'S FIRST BLOCK</div></div>
+    <p class="b line"><b>The timing was the thesis.</b></p>
+    <p class="b line dim">That's all the history you need. Everything else is machinery. Let's touch it.</p>
+  </div>
+</section>
+
+<!-- ==================== SCENE 3 · FINGERPRINTS ==================== -->
+<section class="scene glow-ac" data-scene="03 · THE FINGERPRINT" id="s3">
+  <div class="inner narrow">
+    <div class="b eyebrow">Scene 03</div>
+    <h2 class="b scene-title">One machine makes it all work: <span>the fingerprint.</span></h2>
+    <p class="b line">A <b>hash</b> <span class="gloss">(a fingerprint for data)</span> turns anything into 64 characters. Same input, same print. Every time.</p>
+    <div class="b demo">
+      <div class="dtag">You're holding real SHA-256. Type.</div>
+      <input type="text" id="hashin" value="Dylan sends Blake 5 coins" aria-label="text to fingerprint">
+      <div class="hashrow"><span class="lab">FINGERPRINT · NOW</span><span id="hashnow">…</span></div>
+      <div class="hashrow"><span class="lab">FINGERPRINT · PREVIOUS</span><span id="hashprev">type to compare</span></div>
+      <p class="note"><b>Now change one letter.</b> Don't add a word. One letter. Watch all 64 characters scramble. No pattern, no way to run it backwards. This exact function guards your bank password and every Bitcoin block on Earth.</p>
+    </div>
+    <p class="b line dim">Remember the scramble. The whole next scene is built on it.</p>
+  </div>
+</section>
+
+<!-- ==================== SCENE 4 · THE UNBREAKABLE NOTEBOOK ==================== -->
+<section class="scene" data-scene="04 · THE CHAIN" id="s4">
+  <div class="inner">
+    <div class="b eyebrow">Scene 04</div>
+    <h2 class="b scene-title">Now be <span>the thief.</span></h2>
+    <p class="b line">Write the ledger in pages. Fingerprint each page. Then put each page's print <b>inside the next page.</b></p>
+    <p class="b line">Now copy this ledger onto <b>20,000 computers.</b> Everyone checks every page.</p>
+    <p class="b line dim">Edit old history, and every page after it screams. Try it. Give yourself more coins in Block 1.</p>
+    <div class="b demo">
+      <div class="dtag">Three sealed blocks · edit anything</div>
+      <div class="chain" id="chain"></div>
+      <div class="verdict" id="verdict">The chain is intact. Every block matches its seal. Every block points correctly at the one before it.</div>
+      <p class="note"><button class="act ghost" id="chainreset">Reset history</button></p>
+    </div>
+    <p class="b line">That counter you just fought? <b>That's the entire security model.</b> Rewriting history means redoing all the work, faster than the whole planet, forever.</p>
+    <p class="b line dim">Nobody has ever rewritten Bitcoin's history by outworking the network. It's not that the lock can't be picked... picking it costs more than the vault holds. (Bugs are another story: in 2010 one minted 184 billion coins. It was fixed in hours.)</p>
+  </div>
+</section>
+
+<!-- ==================== SCENE 5 · THE LOTTERY ==================== -->
+<section class="scene glow-gold" data-scene="05 · MINING" id="s5">
+  <div class="inner narrow">
+    <div class="b eyebrow">Scene 05</div>
+    <h2 class="b scene-title">Who writes the next page? <span>Winner of a lottery.</span></h2>
+    <p class="b line">Tickets cost electricity. Find a number that makes the page's fingerprint start with zeros. No trick exists. <b>You guess.</b></p>
+    <div class="b demo">
+      <div class="dtag">Your laptop is now a Bitcoin miner</div>
+      <div class="diffs" id="diffs">
+        <button data-d="3" class="sel">3 zeros · easy</button>
+        <button data-d="4">4 zeros · real</button>
+        <button data-d="5">5 zeros · pain</button>
+      </div>
+      <button class="act orange" id="minebtn">⛏ MINE THE BLOCK</button>
+      <div class="mine-hud">
+        <div class="stat"><div class="v orange" id="mtries">0</div><div class="l">guesses so far</div></div>
+        <div class="stat"><div class="v orange" id="mrate">0</div><div class="l">guesses / second</div></div>
+        <div class="stat"><div class="v" style="color:var(--ink)" id="mtime">0.0s</div><div class="l">elapsed</div></div>
+      </div>
+      <div class="hashrow" id="mout"><span class="lab">SEARCHING FOR</span><span id="mtarget">000…</span></div>
+      <p class="note" id="mnote">Each guess is a full SHA-256 of the block + a new number. When one starts with enough zeros... you win the right to write the page.</p>
+    </div>
+    <p class="b line">Felt slow? Every extra zero makes it <b>16x harder.</b> Now scale up:</p>
+    <div class="b"><div class="mega orange">1 sextillion</div><div class="megacap">guesses per second. the whole Bitcoin network. right now.<br>that is 1,000,000,000,000,000,000,000. a new 1 every second, 21 zeros long.</div></div>
+    <p class="b line dim">That wall of burned electricity is the moat around the ledger you just failed to rob.</p>
+    <p class="b line">The winner mints brand-new coins. The prize <b>halves every 4 years.</b> And the total supply, forever:</p>
+    <div class="b"><div class="mega orange">21,000,000</div><div class="megacap">coins. ever. written into the code. ~20M already exist. the last 1M takes until ~2140.</div></div>
+    <div class="b demo" style="padding:22px">
+      <div class="dtag">The only asset with a public supply schedule</div>
+      <div style="overflow-x:auto"><svg id="supplychart" width="100%" height="230" viewBox="0 0 860 230" role="img" aria-label="Bitcoin supply curve flattening toward 21 million"></svg></div>
+      <p class="note">Nearly everything issued in the first decade, a flat tail to ~2140. No board meeting can change this chart. Not a bank, not a government, not Satoshi. <b>That's the pitch, in one line.</b></p>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SCENE 6 · THE KEY ==================== -->
+<section class="scene" data-scene="06 · OWNERSHIP" id="s6">
+  <div class="inner narrow">
+    <div class="b eyebrow">Scene 06</div>
+    <h2 class="b scene-title">So who owns a coin? <span>Whoever holds the key.</span></h2>
+    <p class="b line">Ownership is a <b>private key</b> <span class="gloss">(a 256-bit secret number)</span>. Sign with it, and the ledger obeys. That's it. That's ownership.</p>
+    <div class="b demo">
+      <div class="dtag">Forge one · random, client-side, a toy · never fund it</div>
+      <button class="act" id="keybtn">🔑 FORGE A KEY</button>
+      <div class="keybox" id="keyout">press the button…</div>
+      <div class="hashrow" style="margin-top:10px"><span class="lab">A TOY ADDRESS · REAL ONES ARE MADE FROM THE PUBLIC KEY, NOT THE SECRET</span><span id="addrout">…</span></div>
+      <p class="note">Anyone who reads those 64 orange characters owns everything behind them. Instantly. From anywhere on Earth. Which means:</p>
+    </div>
+    <p class="b line dim">Your address is your email. Your key is your password. "Signing" is using the key to prove a payment is really from you, without ever showing the key.</p>
+    <p class="b line"><b>No password reset. No fraud department. No 1-800 number.</b></p>
+    <p class="b line dim">A wallet is just software that guards keys. A seed phrase <span class="gloss">(12 words encoding your key)</span> is the key in human form. Same rule applies to the words.</p>
+    <div class="b">
+      <div class="grave" id="grave"></div>
+      <div class="megacap" style="margin-top:8px">every 5th coin: gone forever. keys in landfills. drives in dumps. no recovery. ever.</div>
+    </div>
+    <p class="b line">One more thing. Coins left <b>on an exchange</b> aren't behind your key. They're behind theirs. You hold an <b>IOU.</b></p>
+    <p class="b line dim">Hold that word. Scene 9 is coming.</p>
+  </div>
+</section>
+
+<!-- ==================== SCENE 7 · THE WORLD COMPUTER ==================== -->
+<section class="scene glow-ac" data-scene="07 · ETHEREUM" id="s7">
+  <div class="inner narrow">
+    <div class="b eyebrow">Scene 07</div>
+    <h2 class="b scene-title">2013. A 19-year-old asks the <span>obvious question.</span></h2>
+    <p class="b line">If the ledger can hold money... <b>why can't it run code?</b></p>
+    <p class="b line dim">Vitalik Buterin ships Ethereum in 2015. Bitcoin is a calculator: one app, money. Ethereum is a smartphone: <b>any app.</b></p>
+    <p class="b line">A <b>smart contract</b> <span class="gloss">(code living on the ledger)</span> is a vending machine. Rules enforced by the machine. No clerk. No court.</p>
+    <div class="b demo">
+      <div class="dtag">A contract, working</div>
+      <div class="vend">
+        <button class="act" id="vendbtn">INSERT 0.1 ETH</button>
+        <div class="vendbox">CONTRACT: SnackMachine v1<br>RULE: 0.1 ETH in → 1 SNACK out<br><span class="out" id="vendout">awaiting coin…</span></div>
+      </div>
+      <p class="note">It cannot say no. It cannot change its mind. It cannot be sweet-talked. It runs exactly as written, forever... including its bugs. Unless its owner kept an upgrade key, and many do. (In 2016 a $60M bug in one contract, the DAO, got drained. Ethereum voted to rewind it, and the chain split in two: Ethereum Classic still runs. Code is law until enough people agree it isn't.)</p>
+    </div>
+    <p class="b line">And here's the punchline of the whole 2021 era. A "token" is just a contract holding a spreadsheet. <b>Make one right now.</b></p>
+    <div class="b demo">
+      <div class="dtag">Mint your own token · 30 seconds, like the grifters do</div>
+      <input type="text" id="tokname" value="$DYLAN" maxlength="12" aria-label="token name">
+      <p class="note" style="margin:12px 0"><button class="act" id="tokbtn">🚀 MINT 1,000,000,000 <span id="toklabel">$DYLAN</span></button></p>
+      <div class="contract" id="tokout"></div>
+      <p class="note" id="toknote" style="display:none">That's it. That's a token. Cost on a modern chain: about <b>$2</b>. This is why millions exist and almost all are worthless. <b>Issuing is free. Value is the entire game.</b></p>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SCENE 8 · THE FLOOR ==================== -->
+<section class="scene" data-scene="08 · THE FLOOR" id="s8">
+  <div class="inner">
+    <div class="b eyebrow">Scene 08</div>
+    <h2 class="b scene-title">The trading floor <span>with no traders.</span></h2>
+    <p class="b line">DeFi <span class="gloss">(finance rebuilt as vending machines)</span> replaced the order book <span class="gloss">(the list of buyers and sellers a stock exchange matches)</span> with a pool of coins and a formula. The rule is simple: <b>the pool raises its price as it runs out of what you buy.</b> Buy a lot from a small pool and watch.</p>
+    <div class="b demo">
+      <div class="dtag">The pool holds 100 ETH + $300,000 · starts at $3,000 per ETH</div>
+      <p class="ammcap">Drag the slider to buy more ETH. <b>Watch the red line climb:</b> every ETH you take makes the next one pricier.</p>
+      <div class="ammrow">
+        <div><div style="overflow-x:auto"><svg id="ammchart" width="100%" viewBox="0 0 440 290" role="img" aria-label="Price per ETH rising as you buy more ETH from the pool"></svg></div>
+          <div class="ammkey"><span><i></i>price of the next ETH</span><span><i class="avg"></i>your average price so far</span></div></div>
+        <div>
+          <label for="ammslider" style="font-family:var(--mono); font-size:14px; color:var(--ink2)">YOU BUY: <span id="ammbuy" style="color:var(--ink)">5.0</span> ETH</label>
+          <input type="range" id="ammslider" min="0" max="30" step="0.5" value="10" aria-label="ETH to buy">
+          <div class="amm-stats">
+            <div class="stat"><div class="v key" id="ammavg">$…</div><div class="l">your average price</div></div>
+            <div class="stat"><div class="v" style="color:var(--ink)" id="ammnew">$…</div><div class="l">price of the next ETH</div></div>
+            <div class="stat"><div class="v red" id="ammslip">…%</div><div class="l">slippage <span class="gloss">(the pool charging you for size)</span></div></div>
+            <div class="stat"><div class="v" style="color:var(--ink)" id="ammcost">$…</div><div class="l">total you pay</div></div>
+          </div>
+        </div>
+      </div>
+      <p class="note">Bigger pool, smaller jump: double the pool and your extra cost roughly halves. The original DeFi pools (like early Uniswap) run this exact math.</p>
+    </div>
+    <p class="b line">DeFi also lends billions with <b>zero credit checks</b>: post $150 of collateral, borrow $100. Fall short, get liquidated by a robot. The collateral is the credit.</p>
+    <p class="b line dim">And everywhere on this floor, someone offers you "yield." So learn the one law that dodges every scam of every cycle:</p>
+    <div class="b lawcard"><p class="line"><b>All yield comes from somewhere.</b> If you can't name who's paying you... it's you.</p></div>
+    <p class="b line">Which brings us to the casino proper.</p>
+    <div class="b wall" id="wall"></div>
+    <p class="b line dim">Millions of memecoins <span class="gloss">(tokens that are only a joke and a chart)</span> launch exactly like your $DYLAN did. Here's how the trade usually goes:</p>
+    <div class="b demo">
+      <div class="dtag">A day in the casino</div>
+      <canvas class="rug" id="rug" width="860" height="300" aria-label="a memecoin chart that pumps then collapses"></canvas>
+      <p class="note" style="margin-top:14px"><button class="act red" id="rugbtn">APE IN $1,000</button> <span id="rugmsg" style="margin-left:12px; font-family:var(--mono); font-size:12px; color:var(--mut)"></span></p>
+    </div>
+    <p class="b line">The deployer kept 40%. The "community" was 6 wallets. <b>You were the exit liquidity</b> <span class="gloss">(the buyer the insiders sold to)</span>.</p>
+    <p class="b line dim">Honest frame: the casino is not the point... but the casino's fees financed the rails. Hold both thoughts. Scene 10 is the rails.</p>
+  </div>
+</section>
+
+<!-- ==================== SCENE 9 · THE GRAVEYARD ==================== -->
+<section class="scene glow-red" data-scene="09 · THE GRAVEYARD" id="s9">
+  <div class="inner">
+    <div class="b eyebrow">Scene 09</div>
+    <h2 class="b scene-title">Now walk the <span>graveyard.</span></h2>
+    <p class="b line">Remember your IOU from Scene 6? Here's where IOUs go.</p>
+    <div class="b tombs">
+      <div class="tomb"><div class="name">MT. GOX</div><div class="yr">EXCHANGE · 2014</div><div class="num">850,000 BTC</div><div class="why">of customer coins, gone. The first great lesson in "not your keys."</div></div>
+      <div class="tomb"><div class="name">TERRA / LUNA</div><div class="yr">"STABLE"COIN · 2022</div><div class="num">$40B in 3 days</div><div class="why">a dollar "backed" by its own sister token. Reflexive backing fails exactly when tested.</div></div>
+      <div class="tomb"><div class="name">FTX</div><div class="yr">EXCHANGE · 2022</div><div class="num">$8B hole</div><div class="why">customer deposits secretly lent to its own trading arm. Founder: 25 years.</div></div>
+    </div>
+    <p class="b line">And the market itself? Every cycle so far has done something like this:</p>
+    <div class="b dd">
+      <span class="cyc">2011</span><span class="lane"><span class="fill" style="--w:94%"></span><span class="pct">-94%</span></span><span class="rng">$32 → $2</span>
+      <span class="cyc">2013→15</span><span class="lane"><span class="fill" style="--w:84%"></span><span class="pct">-84%</span></span><span class="rng">$1,150 → $180</span>
+      <span class="cyc">2017→18</span><span class="lane"><span class="fill" style="--w:84%"></span><span class="pct">-84%</span></span><span class="rng">$19,700 → $3,200</span>
+      <span class="cyc">2021→22</span><span class="lane"><span class="fill" style="--w:77%"></span><span class="pct">-77%</span></span><span class="rng">$69,000 → $15,500</span>
+    </div>
+    <p class="b line">Now notice what's NOT buried here. <b>The ledger itself. Nobody has outworked it in 17 years.</b></p>
+    <p class="b line dim">Every grave is a middleman, a leverage stack, or a lie. The perimeter fails every cycle. The core failed twice, both in its first five years, both fixed in hours.</p>
+    <div class="b lawcard" style="border-color:var(--bad)"><p class="line">Sizing law: hold only what you can watch fall <b>80%</b> without becoming a forced seller.</p></div>
+  </div>
+</section>
+
+<!-- ==================== SCENE 10 · MANILA ==================== -->
+<section class="scene glow-green" data-scene="10 · THE RAILS" id="s10">
+  <div class="inner narrow">
+    <div class="b eyebrow">Scene 10</div>
+    <h2 class="b scene-title">Forget the casino. Here's the part that <span>quietly won.</span></h2>
+    <p class="b line">A <b>stablecoin</b> <span class="gloss">(a digital dollar backed by real T-bills)</span> moves like a text message and holds value like cash.</p>
+    <p class="b line">Your family knows this corridor. <b>$40B a year</b> flows home to the Philippines. Race the old pipes:</p>
+    <div class="b demo race">
+      <div class="dtag">Send $200 home to Manila</div>
+      <p class="note" style="margin:0 0 14px"><button class="act" id="racebtn">▶ SEND BOTH</button></p>
+      <div class="laneWrap">
+        <div class="lanehead"><span>WIRE / REMITTANCE SHOP</span><span id="wufee">fee: $…</span></div>
+        <div class="track"><div class="runner wu" id="wurun"></div><span class="tag" id="wutag">waiting</span></div>
+        <div class="result" id="wures"></div>
+      </div>
+      <div class="laneWrap">
+        <div class="lanehead"><span>STABLECOIN → GCASH</span><span id="scfee">fee: $…</span></div>
+        <div class="track"><div class="runner sc" id="scrun"></div><span class="tag" id="sctag">waiting</span></div>
+        <div class="result" id="scres"></div>
+      </div>
+      <p class="note">Same $200. On the whole corridor, the fee gap is roughly <b>$2,000,000,000 a year</b>... families vs middlemen.</p>
+    </div>
+    <div class="b stats">
+      <div class="stat"><div class="v key">~$300B</div><div class="l">stablecoins in circulation, early 2026. $3B in 2019.</div></div>
+      <div class="stat"><div class="v key">$T's / yr</div><div class="l">settled on-chain. card-network scale.</div></div>
+      <div class="stat"><div class="v green">2025</div><div class="l">GENIUS Act: tokenized dollars become US federal law</div></div>
+    </div>
+    <p class="b line">It shrank by a third after Terra and FTX, then blew past its old high by the end of 2024. <b>Speculation didn't do that. Utility did.</b></p>
+    <p class="b line dim">Visa and Mastercard settle in it. Stripe paid $1.1B for the plumbing. PayPal issues one. BlackRock tokenized a Treasury fund and Larry Fink now tells shareholders every asset gets tokenized next.</p>
+    <p class="b line">Your PE internship and this scene are the same industry... <b>20 years apart.</b></p>
+  </div>
+</section>
+
+<!-- ==================== SCENE 11 · YOUR MOVE ==================== -->
+<section class="scene" data-scene="11 · YOUR MOVE" id="s11">
+  <div class="inner">
+    <div class="b eyebrow">Scene 11</div>
+    <h2 class="b scene-title">One more thing. Your two obsessions <span>collide exactly once.</span></h2>
+    <p class="b line"><b>AI agents can't open bank accounts.</b> When software starts paying software... it pays in programmable dollars. That intersection is nearly empty, and you already speak both languages.</p>
+    <p class="b line dim">Three doors out of this story:</p>
+    <div class="b doors">
+      <div class="door"><span class="cost">CHEAP</span><h4>Finance edge</h4><p>Dyson + PE + trading instinct + what you now know = a scarce stack. Digital-asset desks, market makers, stablecoin fintechs, tokenization teams all hire exactly it. Cost: keep the club, keep watching.</p></div>
+      <div class="door"><span class="cost">CHEAP</span><h4>Builder, just-in-time</h4><p>The day one of your products needs money to move... Manila corridor, marketplace payments... you learn the 10% that build needs. Integration arrives through a product, not a syllabus.</p></div>
+      <div class="door"><span class="cost exp">EXPENSIVE</span><h4>Crypto-native</h4><p>Full-time on-chain building. The only door that demands the whole endless curve. Walk through it only if a real build pulls you. Never for FOMO.</p></div>
+    </div>
+    <p class="b line">And before any more reading... <b>touch it.</b> One hour, ~$100:</p>
+    <div class="b trip">
+      <div class="step"><p><b>The field trip.</b> Buy $100 of crypto. Withdraw it to a wallet YOU control and feel the seed-phrase weight. Swap $20 on a cheap chain. You'll learn custody, gas, and slippage better than any scene here taught you.</p></div>
+      <div class="step"><p><b>The remittance test.</b> Run Scene 10 for real, once, small. Time it. Fee it. Now you own an opinion nobody can argue with.</p></div>
+      <div class="step"><p><b>Watch funding for two weeks.</b> Perp funding rates next to price. Watch the crowd pay to be long at the top. Fastest reflexivity lesson in markets.</p></div>
+      <div class="step"><p><b>Read Matt Levine on crypto.</b> Finance-native, hype-immune. Your ongoing feed, 10 minutes a week.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SCENE 12 · THE 8 LAWS ==================== -->
+<section class="scene" data-scene="12 · THE LAWS" id="s12" style="display:block; padding-top:140px">
+  <div class="inner narrow" style="margin-bottom:60px">
+    <div class="b eyebrow">Scene 12 · closing credits</div>
+    <h2 class="b scene-title">Everything you just lived,<br><span>in 8 laws.</span></h2>
+  </div>
+  <div class="law"><div class="inner narrow b"><span class="n">01</span><p>A blockchain is a ledger nobody owns and everyone can audit.<small>Scenes 1-4. Everything else is machinery.</small></p></div></div>
+  <div class="law"><div class="inner narrow b"><span class="n">02</span><p>Security is economics. Cheating must cost more than it pays.<small>You proved it yourself, against the counter, in Scene 4.</small></p></div></div>
+  <div class="law"><div class="inner narrow b"><span class="n">03</span><p>Keys are ownership. Everything else is an IOU.<small>Every tombstone in Scene 9 is this law, ignored.</small></p></div></div>
+  <div class="law"><div class="inner narrow b"><span class="n">04</span><p>Blockspace is the product. Fees are the business.<small>How to think about any chain's value, if it has one.</small></p></div></div>
+  <div class="law"><div class="inner narrow b"><span class="n">05</span><p>A token is a claim on something... or on nothing.<small>You minted a billion of them in 30 seconds. Price accordingly.</small></p></div></div>
+  <div class="law"><div class="inner narrow b"><span class="n">06</span><p>All yield comes from somewhere. Can't name the payer? It's you.<small>One sentence. Every ponzi of every cycle, dodged.</small></p></div></div>
+  <div class="law"><div class="inner narrow b"><span class="n">07</span><p>Stablecoins are the killer app. Speculation is the marketing budget.<small>Judge the industry by Scene 10, not Scene 8.</small></p></div></div>
+  <div class="law" style="border-bottom:none"><div class="inner narrow b"><span class="n">08</span><p>These markets are reflexive. Size for the 80% drawdown.<small>The collateral is the asset itself. Cascades are plumbing.</small></p></div></div>
+
+  <div class="scene fin" style="min-height:80svh">
+    <div class="inner narrow">
+      <div class="b mega" style="color:var(--ac2)">fin.</div>
+      <p class="b small" style="margin-top:20px">You're in the story now.</p>
+      <p class="b small" style="color:var(--mut); font-family:var(--mono); font-size:11px; letter-spacing:.16em; text-transform:uppercase; margin-top:40px">THE LEDGER · figures as of early 2026 · the laws don't expire · not investment advice</p>
+    </div>
+  </div>
+</section>
+
+<script>
+(function(){
+  'use strict';
+  document.documentElement.classList.add('js');
+  var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- progress + hud ---------- */
+  var bar=document.getElementById('bar'), hud=document.getElementById('hud');
+  addEventListener('scroll', function(){
+    var h=document.documentElement;
+    bar.style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight)*100)+'%';
+  }, {passive:true});
+
+  /* ---------- backdrop is pure CSS ruled paper now (no canvas, no rAF) ---------- */
+
+  /* ---------- beat reveal + scene hud + scene inits (scroll sweep, no IO) ---------- */
+  var inits={}, fx={};
+  function inView(el){ var r=el.getBoundingClientRect(); return r.top < innerHeight*.92 && r.bottom > innerHeight*.04; }
+  var beats=[].slice.call(document.querySelectorAll('.b'));
+  var scenes=[].slice.call(document.querySelectorAll('.scene[data-scene]'));
+  function sweep(){
+    for(var i=beats.length-1;i>=0;i--){ if(inView(beats[i])){ beats[i].classList.add('on'); beats.splice(i,1); } }
+    for(var j=0;j<scenes.length;j++){ var r=scenes[j].getBoundingClientRect();
+      if(r.top<innerHeight*.5 && r.bottom>innerHeight*.5){
+        var sc=scenes[j].getAttribute('data-scene');
+        hud.innerHTML='<b>SCENE '+sc.split('·')[0].trim()+'</b> ·'+sc.split('·')[1];
+        var id=scenes[j].id;
+        if(inits[id]){ inits[id](); delete inits[id]; }
+        break; } }
+    if(!fx.supply){ var sv=document.getElementById('supplychart');
+      if(sv && inView(sv)){ fx.supply=true; if(window.__drawSupply) window.__drawSupply(); } }
+    if(!fx.grave){ var gr=document.getElementById('grave');
+      if(gr && inView(gr)){ fx.grave=true; if(window.__loseCoins) window.__loseCoins(); } }
+  }
+  var ticking=false;
+  function onScroll(){ if(ticking) return; ticking=true;
+    setTimeout(function(){ ticking=false; sweep(); }, 80); }
+  addEventListener('scroll', onScroll, {passive:true});
+  addEventListener('resize', onScroll, {passive:true});
+  window.__sweep=sweep;
+
+  function sha(t){
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(function(b){
+      return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,'0')}).join('');
+    });
+  }
+  function fmt(n){ return Math.round(n).toLocaleString('en-US'); }
+
+  /* ---------- S2 typewriter ---------- */
+  inits.s2=function(){
+    var el=document.getElementById('termtype');
+    var msg='announcing: a new electronic cash system. peer-to-peer. no banks. no trusted third party.';
+    if (reduced){ el.textContent=msg; return; }
+    var i=0;(function t(){ if(i<=msg.length){ el.textContent=msg.slice(0,i); i++; setTimeout(t,32);} })();
+  };
+
+  /* ---------- S3 hash lab ---------- */
+  (function(){
+    var hin=document.getElementById('hashin'), hnow=document.getElementById('hashnow'), hprev=document.getElementById('hashprev');
+    var last=null;
+    function upd(){ sha(hin.value).then(function(h){
+      if(last && last!==h) hprev.textContent=last;
+      last=h; hnow.textContent=h; }); }
+    hin.addEventListener('input', upd); upd();
+  })();
+
+  /* ---------- S4 chain ---------- */
+  (function(){
+    var chainEl=document.getElementById('chain'), verdict=document.getElementById('verdict'),
+        resetBtn=document.getElementById('chainreset');
+    var GEN='000000000000';
+    var init=['Mom pays Dylan 10 coins','Dylan pays Blake 3 coins','Blake pays Pete 1 coin'];
+    var blocks=[], lead=0;
+    function short(h){ return h.slice(0,12); }
+    function sealAll(){
+      var prev=GEN, p=Promise.resolve();
+      blocks.forEach(function(b){ p=p.then(function(){ b.prev=prev;
+        return sha(b.data+b.prev).then(function(h){ b.seal=h; prev=h; }); }); });
+      return p;
+    }
+    function boot(){ blocks=init.map(function(d){return {data:d,prev:'',seal:''}}); lead=0; sealAll().then(render); }
+    function render(){
+      var lives=[], p=Promise.resolve();
+      blocks.forEach(function(b,i){ p=p.then(function(){ return sha(b.data+b.prev).then(function(h){ lives[i]=h; }); }); });
+      p.then(function(){
+        chainEl.innerHTML=''; var anyBroken=false;
+        blocks.forEach(function(b,i){
+          var tam=lives[i]!==b.seal, link=i>0 && b.prev!==blocks[i-1].seal;
+          var broken=tam||link; if(broken) anyBroken=true;
+          var d=document.createElement('div');
+          d.className='block'+(broken?' broken':'');
+          d.innerHTML='<div class="bh"><b>BLOCK '+(i+1)+'</b><span class="st">'+(broken?'✕ SEAL BROKEN':'✓ SEALED')+'</span></div>'
+            +'<textarea aria-label="block '+(i+1)+' data" data-i="'+i+'">'+b.data+'</textarea>'
+            +'<div class="kv'+(link?' bad':'')+'">PREV <b>'+short(b.prev)+'</b></div>'
+            +'<div class="kv'+(tam?' bad':'')+'">SEAL <b>'+short(b.seal)+'</b>'+(tam?' <b>≠ contents</b>':'')+'</div>'
+            +(broken?'<button class="act" data-mine="'+i+'">Re-seal (redo the work)</button>':'');
+          chainEl.appendChild(d);
+        });
+        if(!anyBroken && lead===0){ verdict.innerHTML='The chain is intact. Every block matches its seal. Every block points correctly at the one before it.'; }
+        else if(anyBroken){ verdict.innerHTML='<b>History just screamed.</b> Your edit changed a fingerprint, so every later block points at a hash that no longer exists. To hide the crime you must re-seal every block after it. Go ahead. Try.'; }
+        else { verdict.innerHTML='<b>You repaired your fork... and lost anyway.</b> While you redid the work, the honest network kept building. It is now <b>'+lead+' blocks ahead</b>, and every node on Earth follows the longest valid chain. Beating it means out-working the entire planet, forever. That attack costs billions and destroys the prize. Nobody does it. <b>That is the security.</b>'; }
+      });
+    }
+    chainEl.addEventListener('input', function(e){ var i=e.target.getAttribute('data-i'); if(i===null) return;
+      blocks[+i].data=e.target.value; render(); });
+    chainEl.addEventListener('click', function(e){ var m=e.target.getAttribute('data-mine'); if(m===null) return;
+      var i=+m; blocks[i].prev = i===0?GEN:blocks[i-1].seal;
+      sha(blocks[i].data+blocks[i].prev).then(function(h){ blocks[i].seal=h; lead+=4; render(); }); });
+    resetBtn.addEventListener('click', boot);
+    boot();
+  })();
+
+  /* ---------- S5 mining ---------- */
+  (function(){
+    var btn=document.getElementById('minebtn'), tries=document.getElementById('mtries'),
+        rate=document.getElementById('mrate'), time=document.getElementById('mtime'),
+        out=document.getElementById('mout'), target=document.getElementById('mtarget'),
+        note=document.getElementById('mnote'), diffs=document.getElementById('diffs');
+    var D=3, mining=false;
+    diffs.addEventListener('click', function(e){
+      var b=e.target.closest('button'); if(!b) return;
+      D=+b.getAttribute('data-d');
+      diffs.querySelectorAll('button').forEach(function(x){x.classList.remove('sel')});
+      b.classList.add('sel');
+      target.textContent='0'.repeat(D)+'…';
+    });
+    btn.addEventListener('click', function(){
+      if(mining){ mining=false; btn.textContent='⛏ MINE THE BLOCK'; return; }
+      mining=true; btn.textContent='■ STOP';
+      out.classList.remove('foundhash');
+      var pre='0'.repeat(D), n=0, t0=performance.now();
+      target.textContent=pre+'…';
+      note.innerHTML='Each guess is a full SHA-256 of the block + a new number. Difficulty '+D+' zeros: about '+fmt(Math.pow(16,D))+' guesses on average. Searching…';
+      (function loop(){
+        if(!mining) return;
+        var batch=[], base=n;
+        for(var i=0;i<256;i++) batch.push(sha('block: Dylan pays Blake 3 coins | nonce:'+(base+i)));
+        Promise.all(batch).then(function(res){
+          for(var i=0;i<res.length;i++){
+            if(res[i].slice(0,D)===pre){
+              mining=false; btn.textContent='⛏ MINE AGAIN';
+              n=base+i;
+              var secs=(performance.now()-t0)/1000;
+              tries.textContent=fmt(n); time.textContent=secs.toFixed(1)+'s';
+              rate.textContent=fmt(n/Math.max(secs,.1));
+              out.classList.add('foundhash');
+              target.innerHTML=res[i];
+              out.querySelector('.lab').textContent='⛏ FOUND · NONCE '+fmt(n)+' · YOU WIN THE BLOCK';
+              note.innerHTML='<b>'+fmt(n)+' guesses</b> to write one page. Your rate: ~'+fmt(n/Math.max(secs,.1))+'/sec. The network does about 1 sextillion per second and STILL needs ~10 minutes. That gap is the moat.';
+              return;
+            }
+          }
+          n+=256;
+          var secs=(performance.now()-t0)/1000;
+          tries.textContent=fmt(n); time.textContent=secs.toFixed(1)+'s';
+          rate.textContent=fmt(n/Math.max(secs,.1));
+          setTimeout(loop,0);
+        });
+      })();
+    });
+  })();
+
+  /* ---------- S5 supply chart ---------- */
+  (function(){
+    var svg=document.getElementById('supplychart'); if(!svg) return;
+    var W=860,H=230,L=52,R=16,T=16,B=32, pw=W-L-R, ph=H-T-B;
+    function supplyAt(bl){ var s=0,r=50,era=210000,left=bl; while(left>0){var take=Math.min(left,era); s+=take*r; r/=2; left-=take;} return s/1e6; }
+    var y0=2009,yN=2037,pts=[];
+    for(var y=y0;y<=yN;y++) pts.push([y,supplyAt((y-y0)*52560)]);
+    function X(y){ return L+(y-y0)/(yN-y0)*pw; } function Y(s){ return T+(1-s/21)*ph; }
+    var ns='http://www.w3.org/2000/svg';
+    function el(n,a){ var e=document.createElementNS(ns,n); for(var k in a) e.setAttribute(k,a[k]); return e; }
+    [7,14,21].forEach(function(g){ svg.appendChild(el('line',{x1:L,x2:W-R,y1:Y(g),y2:Y(g),stroke:'#DCD1BC','stroke-width':1,'stroke-dasharray':'2 4'}));
+      var t=el('text',{x:L-8,y:Y(g)+4,'text-anchor':'end'}); t.textContent=g+'M'; svg.appendChild(t); });
+    svg.appendChild(el('line',{x1:L,x2:W-R,y1:Y(21),y2:Y(21),stroke:'#8B8071','stroke-width':1,'stroke-dasharray':'5 4'}));
+    var capT=el('text',{x:W-R,y:Y(21)-7,'text-anchor':'end',fill:'#4C4438'}); capT.textContent='21,000,000 · the cap'; svg.appendChild(capT);
+    [2012,2016,2020,2024,2028,2032,2036].forEach(function(y){ svg.appendChild(el('line',{x1:X(y),x2:X(y),y1:T,y2:H-B,stroke:'#DCD1BC','stroke-width':1,'stroke-dasharray':'2 4'})); });
+    [2009,2015,2021,2027,2033].forEach(function(y){ var t=el('text',{x:X(y),y:H-10,'text-anchor':'middle'}); t.textContent=y; svg.appendChild(t); });
+    var d=pts.map(function(p,i){ return (i?'L':'M')+X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1); }).join('');
+    var path=el('path',{d:d,fill:'none',stroke:'#9A5B0C','stroke-width':2.5}); svg.appendChild(path);
+    var hx=X(2026), hy=Y(20.05);
+    svg.appendChild(el('circle',{cx:hx,cy:hy,r:5,fill:'#9A5B0C',stroke:'#F7F3EA','stroke-width':2}));
+    var here=el('text',{x:hx+8,y:hy+18,fill:'#16130E'}); here.textContent='you are here · ~20M'; svg.appendChild(here);
+    if(!reduced){
+      var len=path.getTotalLength();
+      path.style.strokeDasharray=len; path.style.strokeDashoffset=len;
+      window.__drawSupply=function(){ path.style.transition='stroke-dashoffset 2.4s ease'; path.style.strokeDashoffset='0'; };
+    }
+  })();
+
+  /* ---------- S6 key forge + graveyard ---------- */
+  (function(){
+    var btn=document.getElementById('keybtn'), out=document.getElementById('keyout'), addr=document.getElementById('addrout');
+    btn.addEventListener('click', function(){
+      var b=new Uint8Array(32); crypto.getRandomValues(b);
+      var hex=Array.from(b).map(function(x){return x.toString(16).padStart(2,'0')}).join('');
+      out.textContent=hex;
+      sha(hex).then(function(h){ addr.textContent='0x'+h.slice(24); });
+    });
+    var grave=document.getElementById('grave');
+    for(var i=0;i<100;i++){ var d=document.createElement('div'); d.className='coin'; grave.appendChild(d); }
+    window.__loseCoins=function(){
+      var idx=[]; while(idx.length<20){ var r=Math.floor(Math.random()*100); if(idx.indexOf(r)<0) idx.push(r); }
+      idx.forEach(function(r,k){ setTimeout(function(){ grave.children[r].classList.add('lost'); }, reduced?0:200+k*120); });
+    };
+  })();
+
+  /* ---------- S7 vending + token ---------- */
+  (function(){
+    var vb=document.getElementById('vendbtn'), vo=document.getElementById('vendout'), n=0;
+    vb.addEventListener('click', function(){
+      n++; vo.textContent='…executing…';
+      setTimeout(function(){ vo.textContent='→ 1 SNACK dispensed ('+n+' total). No clerk involved.'; }, reduced?0:500);
+    });
+    var ti=document.getElementById('tokname'), tb=document.getElementById('tokbtn'),
+        tl=document.getElementById('toklabel'), to=document.getElementById('tokout'), tn=document.getElementById('toknote');
+    ti.addEventListener('input', function(){ tl.textContent=(ti.value||'$TOKEN').toUpperCase(); });
+    tb.addEventListener('click', function(){
+      var name=(ti.value||'$TOKEN').toUpperCase();
+      to.className='contract show';
+      to.innerHTML='CONTRACT DEPLOYED ✓<br><span class="big">'+name+'</span><br>TOTAL SUPPLY: <b>1,000,000,000</b><br>HOLDERS: 1<br>&nbsp;&nbsp;YOU ……… 1,000,000,000 (100%)<br>MARKET VALUE: <b>$0.00</b>';
+      tn.style.display='block';
+    });
+  })();
+
+  /* ---------- S8 AMM ---------- */
+  (function(){
+    var E0=100,U0=300000,K=E0*U0,SPOT=3000;
+    var slider=document.getElementById('ammslider'); if(!slider) return;
+    var buyEl=document.getElementById('ammbuy'), avgEl=document.getElementById('ammavg'),
+        newEl=document.getElementById('ammnew'), slipEl=document.getElementById('ammslip'),
+        costEl=document.getElementById('ammcost'), svg=document.getElementById('ammchart');
+    var W=440,H=290,L=66,R=14,T=16,B=58,pw=W-L-R,ph=H-T-B, xMax=30, pMin=2500, pMax=6500;
+    function priceAfter(x){ return K/((E0-x)*(E0-x)); }
+    function avgPrice(x){ return U0/(E0-x); }
+    function X(x){ return L+x/xMax*pw; } function Y(p){ return T+(1-(p-pMin)/(pMax-pMin))*ph; }
+    var ns='http://www.w3.org/2000/svg';
+    function el(n,a){ var e=document.createElementNS(ns,n); for(var k in a) e.setAttribute(k,a[k]); return e; }
+    function txt(x,y,t,a){ var e=el('text',Object.assign({x:x,y:y},a||{})); e.textContent=t; svg.appendChild(e); return e; }
+    [3000,4000,5000,6000].forEach(function(p){
+      svg.appendChild(el('line',{x1:L,x2:W-R,y1:Y(p),y2:Y(p),stroke:'#E2DACB','stroke-dasharray':p===3000?'0':'2 4'}));
+      txt(L-8,Y(p)+5,'$'+(p/1000)+'k',{'text-anchor':'end'}); });
+    [0,10,20,30].forEach(function(x){ txt(X(x),H-B+20,x,{'text-anchor':'middle'}); });
+    svg.appendChild(el('line',{x1:L,x2:L,y1:T,y2:H-B,stroke:'#B9AD95'}));
+    svg.appendChild(el('line',{x1:L,x2:W-R,y1:H-B,y2:H-B,stroke:'#B9AD95'}));
+    txt(L+pw/2,H-8,'ETH you buy (out of 100 in the pool)',{'text-anchor':'middle',fill:'#3A342A'});
+    var yl=txt(16,T+ph/2,'price per ETH',{'text-anchor':'middle',fill:'#3A342A',transform:'rotate(-90 16 '+(T+ph/2)+')'});
+    txt(W-R,Y(3000)+20,'starting price $3,000',{fill:'#6E6656','text-anchor':'end'});
+    var d='',da='';
+    for(var x=0;x<=xMax;x+=0.5){ d+=(d?'L':'M')+X(x).toFixed(1)+','+Y(priceAfter(x)).toFixed(1); da+=(da?'L':'M')+X(x).toFixed(1)+','+Y(avgPrice(x)).toFixed(1); }
+    svg.appendChild(el('path',{d:da,fill:'none',stroke:'#3A342A','stroke-width':2,'stroke-dasharray':'5 4'}));
+    svg.appendChild(el('path',{d:d,fill:'none',stroke:'#D03A1E','stroke-width':3}));
+    var guide=el('line',{x1:X(0),x2:X(0),y1:T,y2:H-B,stroke:'#12100B','stroke-width':1,'stroke-dasharray':'3 3'}); svg.appendChild(guide);
+    var dotA=el('circle',{cx:0,cy:0,r:5,fill:'#3A342A',stroke:'#FFFFFF','stroke-width':2}); svg.appendChild(dotA);
+    var dot=el('circle',{cx:0,cy:0,r:7,fill:'#D03A1E',stroke:'#FFFFFF','stroke-width':2}); svg.appendChild(dot);
+    function upd(){
+      var x=parseFloat(slider.value); buyEl.textContent=x.toFixed(1);
+      var e1=E0-x,u1=K/e1,cost=u1-U0,avg=x>0?cost/x:SPOT;
+      avgEl.textContent='$'+fmt(avg); newEl.textContent='$'+fmt(u1/e1);
+      slipEl.textContent=(x>0?(avg/SPOT-1)*100:0).toFixed(1)+'%';
+      costEl.textContent='$'+fmt(cost);
+      guide.setAttribute('x1',X(x)); guide.setAttribute('x2',X(x));
+      dot.setAttribute('cx',X(x)); dot.setAttribute('cy',Y(priceAfter(x)));
+      dotA.setAttribute('cx',X(x)); dotA.setAttribute('cy',Y(avgPrice(x)));
+    }
+    slider.addEventListener('input',upd); upd();
+  })();
+
+  /* ---------- S8 memecoin wall + rug ---------- */
+  (function(){
+    var wall=document.getElementById('wall');
+    var names=['$BONKZ','$WIFCAT','$MOONBOI','$GIGA','$PEPE2','$SNORT','$QUACK','$HODLR','$WAGMI','$NGMI','$COPE','$FOMO','$PUMPIT','$APED','$REKT','$LAMBO','$CHAD','$SER','$GMGM','$RUGSAFE','$TRUSTME','$100XGEM','$ELON9','$PROBNOT'];
+    var winner=Math.floor(Math.random()*names.length);
+    names.forEach(function(n,i){
+      var d=document.createElement('div');
+      var w=i===winner;
+      d.className='tick'+(w?' winner':'');
+      var pct=w?'+12,400%':'-'+(88+Math.floor(Math.random()*12))+'%';
+      d.innerHTML='<span>'+n+'</span><span class="pct">'+pct+'</span>';
+      wall.appendChild(d);
+    });
+    var cap=document.createElement('p'); cap.className='note';
+    cap.textContent='One of these went up. There is always one. That one is the marketing department for the other twenty-three.';
+    wall.after(cap);
+
+    var cv=document.getElementById('rug'), btn=document.getElementById('rugbtn'), msg=document.getElementById('rugmsg');
+    var ctx=cv.getContext('2d');
+    function base(){ ctx.fillStyle='#E8E0CE'; ctx.fillRect(0,0,860,300);
+      ctx.strokeStyle='#DCD1BC'; ctx.lineWidth=1;
+      for(var g=1;g<5;g++){ ctx.beginPath(); ctx.moveTo(0,g*60); ctx.lineTo(860,g*60); ctx.stroke(); }
+      ctx.fillStyle='#756A5A'; ctx.font='11px ui-monospace,Menlo,monospace';
+      ctx.fillText('$DOGWIFROCKET / USD · 1m', 14, 20);
+    }
+    base();
+    function path(){
+      var pts=[], y=270;
+      for(var i=0;i<=120;i++){ y-=Math.random()*4.2-0.7; y=Math.max(60,Math.min(280,y)); pts.push(y); }
+      return pts;
+    }
+    var running=false;
+    btn.addEventListener('click', function(){
+      if(running) return; running=true;
+      msg.textContent='filled at the top. nice entry ser.';
+      var pts=path(), i=0;
+      base();
+      function draw(upTo){
+        base();
+        ctx.strokeStyle='#1F6B4A'; ctx.lineWidth=2; ctx.beginPath();
+        for(var j=0;j<=upTo;j++){ var x=20+j*6; j?ctx.lineTo(x,pts[j]):ctx.moveTo(x,pts[j]); }
+        ctx.stroke();
+      }
+      function rug(){
+        var topX=20+120*6, topY=pts[120];
+        base();
+        ctx.strokeStyle='#1F6B4A'; ctx.lineWidth=2; ctx.beginPath();
+        for(var j=0;j<=120;j++){ var x=20+j*6; j?ctx.lineTo(x,pts[j]):ctx.moveTo(x,pts[j]); }
+        ctx.stroke();
+        ctx.strokeStyle='#C1372A'; ctx.lineWidth=3; ctx.beginPath();
+        ctx.moveTo(topX,topY); ctx.lineTo(topX+18,292); ctx.stroke();
+        ctx.fillStyle='#C1372A'; ctx.font='700 42px ui-serif,Georgia,serif';
+        ctx.fillText('-99.7%', 560, 110);
+        ctx.fillStyle='#4C4438'; ctx.font='12px ui-monospace,Menlo,monospace';
+        ctx.fillText('deployer sold · liquidity pulled · chart complete', 500, 135);
+        msg.textContent='your $1,000 is now $3.12. the deployer thanks you.';
+        running=false;
+      }
+      if(reduced){ draw(120); rug(); return; }
+      (function step(){ if(i<=120){ draw(i); i+=2; setTimeout(step,30); } else setTimeout(rug,450); })();
+    });
+  })();
+
+  /* ---------- S10 race ---------- */
+  (function(){
+    var btn=document.getElementById('racebtn');
+    var wu=document.getElementById('wurun'), sc=document.getElementById('scrun'),
+        wt=document.getElementById('wutag'), st=document.getElementById('sctag'),
+        wr=document.getElementById('wures'), sr=document.getElementById('scres'),
+        wf=document.getElementById('wufee'), sf=document.getElementById('scfee');
+    var busy=false;
+    btn.addEventListener('click', function(){
+      if(busy) return; busy=true;
+      wu.style.transition='none'; sc.style.transition='none';
+      wu.style.width='0%'; sc.style.width='0%';
+      wr.textContent=''; sr.textContent=''; wt.textContent='in transit'; st.textContent='in transit';
+      wf.textContent='fee: $…'; sf.textContent='fee: $…';
+      requestAnimationFrame(function(){ requestAnimationFrame(function(){
+        sc.style.transition='width 1.1s cubic-bezier(.2,.8,.3,1)';
+        wu.style.transition='width 7.5s linear';
+        sc.style.width='97%'; wu.style.width='97%';
+      });});
+      setTimeout(function(){ st.textContent='ARRIVED'; sf.textContent='fee: $0.28';
+        sr.innerHTML='<b>34 seconds.</b> $199.72 lands in GCash.'; }, 1200);
+      var day=0;
+      var t=setInterval(function(){ day++; wt.textContent='DAY '+day+'…'; if(day>=3){ clearInterval(t); } }, 2400);
+      setTimeout(function(){ wt.textContent='ARRIVED'; wf.textContent='fee: $11.80';
+        wr.innerHTML='3 days. $188.20 arrives, minus the FX spread nobody itemizes.';
+        busy=false; }, 7600);
+    });
+  })();
+
+  sweep();
+})();
+</script>
